@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Генератор сигналов</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+        
+        body {
+            background: #333333;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            font-family: 'Arial', sans-serif;
+        }
+        
+        .container {
+            background: #555555;
+            border-radius: 16px;
+            padding: 20px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 
+                0 6px 12px rgba(0, 0, 0, 0.1),
+                inset 0 2px 4px rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .title {
+            color: #4da6ff;
+            font-size: 20px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 15px;
+            text-shadow: 0 0 8px rgba(77, 166, 255, 0.3);
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .cell {
+            background: #4da6ff;
+            border-radius: 10px;
+            aspect-ratio: 1/1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 
+                0 4px 8px rgba(0, 0, 0, 0.1),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.2),
+                inset 0 3px 6px rgba(255, 255, 255, 0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .cell::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, 
+                      rgba(255,255,255,0.3) 0%, 
+                      rgba(255,255,255,0.1) 50%, 
+                      rgba(0,0,0,0.1) 100%);
+            border-radius: 8px;
+        }
+        
+        .star {
+            font-size: 32px;
+            background: linear-gradient(to bottom, #ffcc00, #ffffff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            animation: starAppear 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform: translateZ(10px);
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .timer {
+            color: rgba(77, 166, 255, 0.8);
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 10px;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        }
+        
+        .main-btn {
+            background: #444444;
+            color: #4da6ff;
+            border: none;
+            border-radius: 12px;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            width: 100%;
+            margin-bottom: 15px;
+            box-shadow: 
+                0 4px 8px rgba(0, 0, 0, 0.2),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.3),
+                inset 0 3px 6px rgba(255, 255, 255, 0.1);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .main-btn:active {
+            transform: translateY(2px);
+            box-shadow: 
+                0 2px 4px rgba(0, 0, 0, 0.2),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.3);
+        }
+        
+        .blinking {
+            animation: blink 1s infinite alternate;
+            color: white !important;
+        }
+        
+        .active-signal {
+            color: #4da6ff !important;
+            animation: none !important;
+        }
+        
+        .number-buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .num-btn {
+            background: #444444;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 12px 0;
+            font-size: 16px;
+            font-weight: bold;
+            box-shadow: 
+                0 3px 6px rgba(0, 0, 0, 0.2),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.3),
+                inset 0 3px 6px rgba(255, 255, 255, 0.1);
+            transition: all 0.2s;
+        }
+        
+        .num-btn:active {
+            transform: translateY(2px);
+            box-shadow: 
+                0 1px 3px rgba(0, 0, 0, 0.2),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.3);
+        }
+        
+        .num-btn.active {
+            background: #4da6ff;
+            color: white;
+            box-shadow: 
+                0 0 12px rgba(77, 166, 255, 0.5),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.3);
+        }
+        
+        .footer {
+            margin-top: 15px;
+            text-align: center;
+        }
+        
+        .creator {
+            color: rgba(200, 200, 200, 0.7);
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+        
+        .close-btn {
+            background: #ff5555;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        
+        .close-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+        
+        @keyframes blink {
+            0% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+        
+        @keyframes starAppear {
+            0% { 
+                transform: scale(0.3) rotate(-30deg) translateZ(0);
+                opacity: 0;
+            }
+            80% {
+                transform: scale(1.1) rotate(5deg) translateZ(10px);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1) rotate(0) translateZ(10px);
+                opacity: 1;
+            }
+        }
+        
+        @media (max-width: 400px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .title {
+                font-size: 18px;
+            }
+            
+            .cell {
+                border-radius: 8px;
+            }
+            
+            .star {
+                font-size: 28px;
+            }
+            
+            .main-btn {
+                padding: 12px;
+                font-size: 16px;
+            }
+            
+            .num-btn {
+                padding: 10px 0;
+                font-size: 14px;
+            }
+            
+            .close-btn {
+                padding: 10px 20px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="title">AI BOT SIGNAL V2</div>
+        
+        <div class="grid" id="gameGrid"></div>
+        
+        <div class="timer" id="timer"></div>
+        
+        <button class="main-btn" id="mainBtn">ПОЛУЧИТЬ СИГНАЛ</button>
+        
+        <div class="number-buttons">
+            <button class="num-btn" data-stars="2">2</button>
+            <button class="num-btn active" data-stars="3">3</button>
+            <button class="num-btn" data-stars="5">5</button>
+            <button class="num-btn" data-stars="7">7</button>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <div class="creator">СОЗДАТЕЛЬ СИГНАЛОВ: @AI_1WINSIGNAL_BOT</div>
+        <button class="close-btn" id="closeButton">ЗАКРЫТЬ</button>
+    </div>
+
+    <script>
+        // Инициализация Telegram WebApp
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.expand();
+            tg.enableClosingConfirmation();
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const grid = document.getElementById('gameGrid');
+            const mainBtn = document.getElementById('mainBtn');
+            const numButtons = document.querySelectorAll('.num-btn');
+            const timer = document.getElementById('timer');
+            const closeButton = document.getElementById('closeButton');
+            
+            let starsCount = 3;
+            let isGenerating = false;
+            
+            // Создание сетки 5x5
+            for (let i = 0; i < 25; i++) {
+                const cell = document.createElement('div');
+                cell.classList.add('cell');
+                grid.appendChild(cell);
+            }
+            
+            // Обработчики кнопок количества звезд
+            numButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    if (isGenerating) return;
+                    
+                    numButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    starsCount = parseInt(button.dataset.stars);
+                });
+            });
+            
+            // Основная кнопка
+            mainBtn.addEventListener('click', function() {
+                if (isGenerating) return;
+                isGenerating = true;
+                
+                const originalText = this.textContent;
+                this.textContent = 'ПОДКЛЮЧЕНИЕ...';
+                this.classList.add('blinking');
+                this.disabled = true;
+                numButtons.forEach(btn => btn.disabled = true);
+                timer.textContent = '';
+                
+                // Очистка ячеек
+                clearCells();
+                
+                // Фаза подключения (3 сек)
+                setTimeout(() => {
+                    this.textContent = 'СИГНАЛ АКТИВЕН';
+                    this.classList.remove('blinking');
+                    this.classList.add('active-signal');
+                    
+                    // Генерация звезд
+                    generateStars(starsCount);
+                    
+                    // Таймер (10 сек)
+                    let seconds = 10;
+                    timer.textContent = `Осталось: ${seconds} сек`;
+                    
+                    const countdown = setInterval(() => {
+                        seconds--;
+                        timer.textContent = `Осталось: ${seconds} сек`;
+                        
+                        if (seconds <= 0) {
+                            clearInterval(countdown);
+                            
+                            setTimeout(() => {
+                                // Возврат в исходное состояние
+                                this.textContent = originalText;
+                                this.classList.remove('active-signal');
+                                this.disabled = false;
+                                isGenerating = false;
+                                numButtons.forEach(btn => btn.disabled = false);
+                                timer.textContent = '';
+                                
+                                // Очистка ячеек
+                                clearCells();
+                            }, 500);
+                        }
+                    }, 1000);
+                }, 3000);
+            });
+            
+            // Кнопка закрытия
+            closeButton.addEventListener('click', () => {
+                if (tg) {
+                    tg.close();
+                }
+            });
+            
+            function clearCells() {
+                const cells = document.querySelectorAll('.cell');
+                cells.forEach(cell => {
+                    cell.innerHTML = '';
+                });
+            }
+            
+            function generateStars(count) {
+                const cells = document.querySelectorAll('.cell');
+                const starPositions = [];
+                
+                // Генерация уникальных позиций
+                while (starPositions.length < count) {
+                    const pos = Math.floor(Math.random() * 25);
+                    if (!starPositions.includes(pos)) {
+                        starPositions.push(pos);
+                    }
+                }
+                
+                // Создание звезд с задержкой для анимации
+                starPositions.forEach((pos, index) => {
+                    setTimeout(() => {
+                        const star = document.createElement('div');
+                        star.classList.add('star');
+                        star.innerHTML = '★';
+                        cells[pos].appendChild(star);
+                    }, index * 100);
+                });
+            }
+        });
+    </script>
+</body>
+</html>
